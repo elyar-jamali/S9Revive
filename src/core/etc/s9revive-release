@@ -1,0 +1,9 @@
+{
+  "name": "S9Revive",
+  "version": "0.1.0",
+  "developer": "Elyar Jamali",
+  "email": "er.jamali@gmail.com",
+  "repository": "https://github.com/elyar-jamali/S9Revive",
+  "tagline": "Repurpose. Extend. Build.",
+  "status": "development"
+}

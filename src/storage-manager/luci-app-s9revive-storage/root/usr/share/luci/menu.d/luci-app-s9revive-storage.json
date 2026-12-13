@@ -1,0 +1,22 @@
+{
+  "admin/s9revive": {
+    "title": "S9Revive",
+    "order": 90,
+    "action": {
+      "type": "firstchild"
+    }
+  },
+  "admin/s9revive/storage": {
+    "title": "Storage Manager",
+    "order": 10,
+    "action": {
+      "type": "view",
+      "path": "s9revive/storage"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-s9revive-storage"
+      ]
+    }
+  }
+}

@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+ram=/storage/ram
+mounted() { awk -v p="$1" '$2==p {found=1} END {exit !found}' /proc/mounts; }
+rammounted() { awk '$2=="/storage/ram" && $3=="tmpfs" {found=1} END {exit !found}' /proc/mounts; }
+fail() { echo "$*" >&2; exit 1; }
+lock=/tmp/s9revive-storage.lock
+mkdir "$lock" 2>/dev/null || fail 'Storage operation already running'
+trap 'rmdir "$lock"' EXIT
+case "$1" in
+ram-auto)
+ case "$2" in 0|1) ;; *) fail 'Invalid setting';; esac
+ uci set s9revive_storage.ram.autostart="$2"
+ uci commit s9revive_storage
+ ;;
+ram-start|ram-config)
+ if [ "$1" = ram-config ]; then
+  sz="$2"; auto="$3"
+ else
+  sz="$(uci -q get s9revive_storage.ram.size)"; auto="$(uci -q get s9revive_storage.ram.autostart)"
+ fi
+ case "$sz" in 16|32|64|128) ;; *) fail 'Invalid capacity';; esac
+ case "$auto" in 0|1) ;; *) fail 'Invalid autostart';; esac
+ total=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+ avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+ used=0
+ if rammounted; then used=$(df -kP "$ram" | awk 'NR==2 {print $3}'); fi
+ [ "$((sz*1024))" -le "$((total/2))" ] || fail 'Capacity exceeds half of system RAM'
+ [ "$((sz*1024-used))" -le "$((avail-65536))" ] || fail 'Insufficient memory headroom'
+ [ "$((sz*1024))" -ge "$used" ] || fail 'Capacity below current usage'
+ [ ! -L /storage ] && [ ! -L "$ram" ] || fail 'Unsafe mount path'
+ mkdir -p "$ram"
+ if rammounted; then mount -o remount,size="${sz}m",nosuid,nodev "$ram"; else
+  mounted "$ram" && fail 'Mount point occupied'
+  [ -z "$(ls -A "$ram")" ] || fail 'Mount directory not empty'
+  mount -t tmpfs -o size="${sz}m",mode=0755,nosuid,nodev tmpfs "$ram"
+ fi
+ mkdir -p "$ram/modules" "$ram/data" "$ram/backups"
+ if [ "$1" = ram-config ]; then
+  uci set s9revive_storage.ram.enabled=1; uci set s9revive_storage.ram.size="$sz"; uci set s9revive_storage.ram.autostart="$auto"; uci commit s9revive_storage
+ fi
+ ;;
+ram-stop)
+ rammounted || fail 'RAM storage not mounted'
+ umount "$ram"
+ uci set s9revive_storage.ram.enabled=0; uci set s9revive_storage.ram.autostart=0; uci commit s9revive_storage
+ ;;
+*) fail 'Unknown operation';;
+esac

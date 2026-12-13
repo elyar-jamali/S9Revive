@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+fail(){ echo "$*" >&2; exit 1; }
+mkdir /tmp/s9revive-storage.lock 2>/dev/null || fail 'Storage busy'
+trap 'rmdir /tmp/s9revive-storage.lock' EXIT
+# Only the verified S9 SD layout is supported in this release.
+grep -qw 'root=/dev/mmcblk0p2' /proc/cmdline || fail 'Unsupported boot layout'
+d=/dev/mmcblk0; p=${d}p3; m=/storage/sd
+layout(){ parted -m -s "$d" unit s print; }
+l=$(layout) || fail 'Cannot read partition table'
+printf '%s\n' "$l" | grep -q ':msdos:' || fail 'Expected MBR'
+printf '%s\n' "$l" | grep -q '^1:2048s:34815s:' || fail 'Unexpected boot partition'
+printf '%s\n' "$l" | grep -q '^2:36864s:249855s:' || fail 'Unexpected system partition'
+[ "$(cat /sys/block/mmcblk0/queue/logical_block_size)" = 512 ] || fail 'Unexpected sector size'
+[ ! -L /storage ] && [ ! -L "$m" ] || fail 'Unsafe mount path'
+exists(){ printf '%s\n' "$l" | grep -q '^3:'; }
+valid(){ exists && printf '%s\n' "$l" | grep -q '^3:249856s:' && [ -b "$p" ] && [ "$(cat /sys/class/block/mmcblk0p3/start)" = 249856 ] && [ "$(cat /sys/class/block/mmcblk0p3/size)" = "$(printf '%s\n' "$l" | awk -F: '$1==3 {sub(/s$/,"",$4);print $4}')" ] || fail 'Partition missing or kernel table stale; reboot and retry'; }
+idle(){ awk -v p="$p" -v m="$m" '$1==p || $2==m || index($2,m"/")==1 {bad=1} END{exit bad}' /proc/mounts || fail 'Unmount storage first'; [ -z "$(ls -A /sys/class/block/mmcblk0p3/holders 2>/dev/null)" ] || fail 'Partition in use'; ! grep -q "^$p " /proc/swaps || fail 'Partition used as swap'; }
+uuid(){ block info "$p" | sed -n 's/.* UUID="\([0-9a-fA-F-]*\)".*/\1/p'; }
+ext4(){ block info "$p" | grep -q 'TYPE="ext4"' || fail 'EXT4 filesystem required'; }
+case "$1" in
+create)
+ ! exists || fail 'Partition already exists'; ! printf '%s\n' "$l" | grep -q '^4:' || fail 'Unexpected fourth partition'; command -v mkfs.ext4 >/dev/null || fail 'mkfs.ext4 missing'; grep -qw ext4 /proc/filesystems || fail 'EXT4 support unavailable';
+ parted -s "$d" unit s mkpart primary ext4 249856s 100% || fail 'Partition creation may require reboot; refresh before retrying'; sync;;
+format) valid; idle; command -v mkfs.ext4 >/dev/null || fail 'mkfs.ext4 missing'; grep -qw ext4 /proc/filesystems || fail 'EXT4 support unavailable'; uci -q delete fstab.s9revive_sd || :; uci commit fstab; mkfs.ext4 -F -L S9ReviveStorage "$p"; sync;;
+mount) valid; ext4; if awk -v p="$p" -v m="$m" '$1==p && $2==m && $3=="ext4" {ok=1} END{exit !ok}' /proc/mounts; then mkdir -p "$m/modules" "$m/data" "$m/backups"; exit 0; fi; idle; mkdir -p "$m"; [ -z "$(ls -A "$m")" ] || fail 'Mount directory not empty'; mount -t ext4 -o nosuid,nodev "$p" "$m"; mkdir -p "$m/modules" "$m/data" "$m/backups";;
+unmount) valid; awk -v p="$p" -v m="$m" '$1==p && $2==m && $3=="ext4" {ok=1} END{exit !ok}' /proc/mounts || fail 'Storage not mounted'; sync; umount "$m";;
+auto-on) valid; ext4; mkdir -p "$m"; u=$(uuid); [ -n "$u" ] || fail 'UUID unavailable'; uci set fstab.s9revive_sd=mount; uci set fstab.s9revive_sd.uuid="$u"; uci set fstab.s9revive_sd.target="$m"; uci set fstab.s9revive_sd.options='nosuid,nodev'; uci set fstab.s9revive_sd.enabled=1; uci commit fstab;;
+auto-off) uci -q delete fstab.s9revive_sd || :; uci commit fstab;;
+delete) valid; idle; uci -q delete fstab.s9revive_sd || :; uci commit fstab; parted -s "$d" rm 3 || fail 'Partition table may require reboot; refresh before retrying'; sync;;
+*) fail 'Invalid operation';;
+esac

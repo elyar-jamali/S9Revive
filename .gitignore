@@ -1,0 +1,62 @@
+# S9Revive - Git ignore rules
+
+# Build and distribution outputs
+/dist/
+/build/
+/tmp/
+/work/
+
+# Firmware images and archives
+*.img
+*.img.gz
+*.itb
+*.bin
+*.bit
+*.bit.gz
+*.apk
+*.ipk
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+
+# Hardware dumps and backups
+*.dump
+*.raw
+*.bak
+*.backup
+/backups/
+/dumps/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*~
+
+# Credentials and private information
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+secrets/
+credentials/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# Windows and macOS
+Thumbs.db
+Desktop.ini
+.DS_Store

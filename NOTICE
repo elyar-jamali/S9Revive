@@ -1,0 +1,22 @@
+S9Revive v0.1.0
+Required Notice: Copyright (c) 2026 Elyar Jamali (S9Revive original contributions).
+
+Includes material derived from OpenWrt LuCI, revision
+79920cc1a4160e34d4a784dd217a5196733556eb.
+https://github.com/openwrt/luci/tree/79920cc1a4160e34d4a784dd217a5196733556eb
+
+Copyright (C) 2008-2014 The LuCI Team <luci@lists.subsignal.org>
+Copyright 2008 Steven Barth <steven@midlink.org>
+Copyright 2012 David Menting <david@nut-bolt.nl>
+Copyright 2008-2022 Jo-Philipp Wich <jo@mein.io>
+Copyright 2022 Jo-Philipp Wich <jo@mein.io>
+
+LuCI-derived templates, status view, menu/login scripts and styles have
+been adapted for S9Revive branding, hardware display and resource caching.
+The recovery status view is an unmodified installed LuCI artifact.
+See docs/license-scope.md for file scope and outstanding provenance checks.
+Apache-2.0 terms are supplied in LICENSES/Apache-2.0.txt.
+
+OpenWrt is an external dependency, not distributed as firmware in this
+repository. Its components have their respective licenses; GPL-2.0 text
+is provided for reference, not as a blanket license for this repository.

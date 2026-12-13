@@ -1,0 +1,18 @@
+#!/bin/sh
+case "$1" in
+ list) echo '{"hardware":{}}';;
+ call) [ "$2" = hardware ] || exit 1
+ . /usr/share/libubox/jshn.sh
+ json_init
+ cores=$(grep -c '^processor[[:space:]]*:' /proc/cpuinfo)
+ json_add_string processor "Cortex-A9 · $cores Cores"
+ for d in /sys/bus/iio/devices/iio:device*; do
+ [ "$(cat "$d/name" 2>/dev/null)" = xadc ] || continue
+ t=$(awk -v r="$(cat "$d/in_temp0_raw" 2>/dev/null)" -v o="$(cat "$d/in_temp0_offset" 2>/dev/null)" -v s="$(cat "$d/in_temp0_scale" 2>/dev/null)" 'BEGIN {if(r ~ /^-?[0-9]+$/ && o ~ /^-?[0-9]+$/ && s ~ /^[0-9]+([.][0-9]+)?$/) printf "%.0f", (r+o)*s/100}')
+ [ -n "$t" ] && json_add_int temperature_tenths "$t"
+ break
+ done
+ case "$(cat /proc/cmdline)" in *root=/dev/mmcblk*) json_add_string boot 'SD Card';; *root=/dev/ubiblock*|*root=ubi*) json_add_string boot 'NAND';; *) json_add_string boot 'Unknown';; esac
+ json_dump;;
+ *) exit 1;;
+esac

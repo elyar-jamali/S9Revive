@@ -1,0 +1,31 @@
+{% import { readfile } from 'fs'; %}
+		{% if (!blank_page): %}
+        {% const sr = json(readfile('/etc/s9revive-release') ?? '{}'); %}
+		</div>
+		<footer>
+            <div class="s9revive-footer">
+                <strong>{{ entityencode(sr.name ?? 'S9Revive') }} v{{ entityencode(sr.version ?? '0.1.0') }}</strong>
+                <div>Modular Embedded Linux Platform</div>
+                <div>Repurpose. Extend. Build.</div>
+                <div class="s9revive-footer-contact">Developed by Elyar Jamali</div>
+                <div><a href="mailto:er.jamali@gmail.com">er.jamali@gmail.com</a></div>
+                <div><a href="https://github.com/elyar-jamali/S9Revive" target="_blank" rel="noopener noreferrer">github.com/elyar-jamali/S9Revive</a></div>
+                <div>Copyright © 2026 Elyar Jamali (S9Revive contributions)</div>
+            </div>
+			<span>
+				Powered by
+				<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">
+					{{ version.luciname }} ({{ version.luciversion }})</a>
+				/
+				<a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">
+					{{ version.distname }} {{ version.distversion }} ({{ version.distrevision }})</a>
+				{% if (lua_active): %}
+					/ {{ _('Lua compatibility mode active') }}
+				{% endif %}
+			</span>
+			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
+		</footer>
+		<script>L.require('menu-s9revive')</script>
+		{% endif %}
+	</body>
+</html>

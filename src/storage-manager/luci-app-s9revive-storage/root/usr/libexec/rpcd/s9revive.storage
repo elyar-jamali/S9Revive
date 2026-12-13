@@ -1,0 +1,56 @@
+#!/bin/sh
+case "$1" in
+ list) echo '{"status":{},"ram_config":{"size":0,"autostart":0},"ram_stop":{},"ram_auto":{"autostart":0},"sd_action":{"action":""},"operation":{"action":"","operation":"","size":0,"autostart":0}}';;
+ call)
+ if [ "$2" != status ]; then
+ . /usr/share/libubox/jshn.sh
+ case "$2" in
+ operation) read -r input; json_load "$input" || exit 1; json_get_var a action; json_get_var o operation; json_get_var sz size; json_get_var auto autostart; case "$a" in status|start|retry|resume|discard) ;; *) exit 1;; esac; /usr/sbin/s9revive-operation "$a" "$o" "$sz" "$auto"; exit $?;;
+ ram_config) read -r input; json_load "$input" || exit 1; json_get_var sz size; json_get_var auto autostart; result=$(/usr/sbin/s9revive-storage ram-config "$sz" "$auto" 2>&1); rc=$?;;
+ ram_auto) read -r input; json_load "$input" || exit 1; json_get_var auto autostart; result=$(/usr/sbin/s9revive-storage ram-auto "$auto" 2>&1); rc=$?;;
+ sd_action) read -r input; json_load "$input" || exit 1; json_get_var action action; case "$action" in mount|unmount|auto-on|auto-off) ;; *) exit 1;; esac; result=$(/usr/sbin/s9revive-sd "$action" 2>&1); rc=$?;;
+ ram_stop) result=$(/usr/sbin/s9revive-storage ram-stop 2>&1); rc=$?;;
+ *) exit 1;; esac
+ json_init; json_add_int code "$rc"; json_add_string message "$result"; json_dump; exit 0
+ fi
+ . /usr/share/libubox/jshn.sh
+ json_init
+ if [ -d /tmp/s9revive/operations/lock ]; then json_add_string error "Storage operation active"; json_dump; exit 0; fi
+ cmdline="$(cat /proc/cmdline)"
+ case "$cmdline" in *root=/dev/mmcblk*) mode=SD;; *ubi.mtd=*|*root=/dev/ubi*) mode=NAND;; *) mode=Unknown;; esac
+ json_add_string boot "$mode"
+ json_add_array nand
+ for d in /sys/class/mtd/mtd[0-9]*; do
+ [ -f "$d/size" ] || continue
+ json_add_object
+ json_add_string name "${d##*/}"
+ json_add_string label "$(cat "$d/name")"
+ json_add_string bytes "$(cat "$d/size")"
+ for k in writesize erasesize oobsize ecc_strength ecc_step_size bad_blocks corrected_bits ecc_failures; do
+ [ ! -r "$d/$k" ] || json_add_string "$k" "$(cat "$d/$k")"
+ done
+ json_close_object
+ done
+ json_close_array
+ json_add_array cards
+ for d in /sys/block/mmcblk*; do
+ [ -f "$d/size" ] || continue
+ n="${d##*/}"
+ case "$n" in *boot*|*rpmb*) continue;; esac
+ json_add_object
+ json_add_string name "$n"
+ json_add_string bytes "$(( $(cat "$d/size") * 512 ))"
+ json_add_string layout "$(parted -m -s "/dev/$n" unit B print free 2>/dev/null)"
+ json_close_object
+ done
+ json_close_array
+ json_add_string filesystems "$(block info 2>/dev/null)"
+ json_add_string usage "$(df -kP 2>/dev/null)"
+ json_add_string mounts "$(cat /proc/mounts)"
+ json_add_string ram_size "$(uci -q get s9revive_storage.ram.size)"
+ json_add_string ram_auto "$(uci -q get s9revive_storage.ram.autostart)"
+ json_add_string sd_auto "$(uci -q get fstab.s9revive_sd.enabled)"
+ json_dump
+ ;;
+ *) exit 1;;
+esac

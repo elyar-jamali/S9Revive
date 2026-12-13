@@ -1,0 +1,4 @@
+config ram 'ram'
+ option enabled '0'
+ option autostart '0'
+ option size '64'

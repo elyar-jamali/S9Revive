@@ -1,0 +1,9 @@
+PolyForm Noncommercial License 1.0.0 — official terms by reference
+
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+Required Notice: Copyright (c) 2026 Elyar Jamali (S9Revive original contributions).
+
+The official license's Notices section expressly permits providing its URL
+instead of a copy of the terms. The URL above identifies the controlling,
+unmodified license text. This notice is not itself the full license text.

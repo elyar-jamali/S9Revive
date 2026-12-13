@@ -1,0 +1,5 @@
+#!/bin/sh
+uci set luci.themes.S9Revive='/luci-static/s9revive'
+uci set luci.main.mediaurlbase='/luci-static/s9revive'
+uci set luci.main.lang='en'
+uci commit luci

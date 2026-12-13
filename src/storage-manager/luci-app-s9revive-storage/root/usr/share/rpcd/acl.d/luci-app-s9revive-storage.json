@@ -1,0 +1,22 @@
+{
+  "luci-app-s9revive-storage": {
+    "description": "Read storage information",
+    "read": {
+      "ubus": {
+        "s9revive.storage": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "s9revive.storage": [
+          "ram_config",
+          "ram_stop",
+          "ram_auto",
+          "sd_action", "operation"
+        ]
+      }
+    }
+  }
+}

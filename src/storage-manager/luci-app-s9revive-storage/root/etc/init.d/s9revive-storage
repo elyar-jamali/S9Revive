@@ -1,0 +1,7 @@
+#!/bin/sh /etc/rc.common
+START=25
+STOP=89
+start() {
+ [ "$(uci -q get s9revive_storage.ram.autostart)" = 1 ] || return 0
+ /usr/sbin/s9revive-storage ram-start
+}

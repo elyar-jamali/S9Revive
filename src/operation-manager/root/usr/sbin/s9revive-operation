@@ -1,0 +1,75 @@
+#!/bin/sh
+# Volatile workflow state. Never resume automatically after reboot.
+umask 077
+base=/tmp/s9revive/operations
+mkdir -p "$base"
+. /usr/share/libubox/jshn.sh
+state=$base/state
+save(){ printf '%s\n' "$op" "$step" "$phase" "$auto" "$identity" "$size" > "$state.new" && mv "$state.new" "$state"; }
+load(){ { read -r op; read -r step; read -r phase; read -r auto; read -r identity; read -r size || size=64; } < "$state"; }
+identity_now(){ cat /sys/block/mmcblk0/device/cid; }
+part_uuid(){ block info /dev/mmcblk0p3 | sed -n 's/.* UUID="\([0-9a-fA-F-]*\)".*/\1/p'; }
+report(){ json_init; if [ -f "$state" ]; then load; json_add_string operation "$op"; json_add_int step "$step"; if [ "$phase" = running ] || [ "$phase" = ready ]; then
+ if [ -d "$base/lock" ]; then
+  pid=$(cat "$base/lock/pid" 2>/dev/null)
+  if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then phase=interrupted; fi
+ elif [ "$phase" = running ]; then phase=interrupted; fi
+ fi
+ json_add_string phase "$phase"; json_add_int active "$([ -d "$base/lock" ] && echo 1 || echo 0)"; json_add_string details "$(tail -c 8192 "$base/log" 2>/dev/null)"; fi; json_dump; }
+error(){ json_init; json_add_string error "$*"; json_dump; exit 0; }
+[ "$1" != status ] || { report; exit; }
+# Worker inherits the lock; RPC returns without waiting for storage I/O.
+if [ "$1" = worker ]; then
+ trap 'rm -f "$base/lock/pid"; rmdir "$base/lock"' EXIT
+ i=0; while [ ! -s "$base/lock/pid" ]; do i=$((i+1)); [ "$i" -lt 10 ] || exit 1; sleep 1; done
+ load
+else
+ mkdir "$base/lock" 2>/dev/null || { report; exit; }
+ trap 'rm -f "$base/lock/pid"; rmdir "$base/lock"' EXIT
+fi
+case "$1" in
+start)
+ if [ -f "$state" ]; then load; [ "$phase" = done ] || error 'Resume or discard existing operation'; fi
+ op="$2"; step=0; phase=ready; auto=1; size=64; identity=ram
+ case "$op" in
+ create|wipe|delete|mount|unmount) identity=$(identity_now) || error 'SD unavailable';;
+ ram-config) size="$3"; auto="$4"; case "$size" in 16|32|64|128) ;; *) error 'Invalid capacity';; esac; case "$auto" in 0|1) ;; *) error 'Invalid autostart';; esac;;
+ ram-stop) ;; *) error 'Invalid operation';; esac
+ if [ "$op" = wipe ]; then auto=$(uci -q get fstab.s9revive_sd.enabled || echo 0); fi
+ : > "$base/log"; rm -f "$base/uuid" "$base/created"; save || error 'Cannot save operation';;
+retry) [ -f "$state" ] || error 'No operation'; load; [ "$phase" = failed ] || error 'Not failed'; case "$op:$step" in create:0|create:1|wipe:1|delete:0|ram-stop:0) error 'Inspect storage before repeating destructive step';; esac; phase=ready; save;;
+discard) rm -f "$state"; report; exit;;
+worker) ;;
+resume) [ -f "$state" ] || error 'No operation'; load; [ "$phase" = ready ] || { report; exit; };;
+*) error 'Invalid action';; esac
+if [ "$identity" != ram ] && [ "$identity" != "$(identity_now)" ]; then phase=failed; echo 'SD identity changed' >> "$base/log"; save; report; exit; fi
+case "$1" in start|retry|resume)
+ # Redirect all inherited RPC descriptors before detaching.
+ (trap "" HUP; exec "$0" worker) </dev/null >"$base/worker.log" 2>&1 &
+ printf '%s\n' "$!" > "$base/lock/pid"
+ trap - EXIT
+ report; exit;;
+esac
+while [ "$phase" = ready ]; do
+ if [ "$identity" != ram ] && [ "$identity" != "$(identity_now)" ]; then phase=failed; echo 'SD identity changed' >> "$base/log"; save; break; fi
+ case "$op:$step" in
+ create:0) cmd=create;; create:1) cmd=format;; create:2) cmd=mount;; create:3) cmd=auto-on;;
+ wipe:0) cmd=unmount;; wipe:1) cmd=format;; wipe:2) cmd=mount;; wipe:3) if [ "$auto" = 1 ]; then cmd=auto-on; else cmd=auto-off; fi;;
+ delete:0) cmd=delete;; mount:0) cmd=mount;; unmount:0) cmd=unmount;; ram-config:0) cmd=ram-config;; ram-stop:0) cmd=ram-stop;; *) error 'Invalid step';; esac
+ if [ "$op:$step" = create:1 ]; then
+  expected="$(cat /sys/block/mmcblk0/size)"
+  actual="$(cat /sys/class/block/mmcblk0p3/start 2>/dev/null):$(cat /sys/class/block/mmcblk0p3/size 2>/dev/null)"
+  [ -f "$base/created" ] && [ "$(cat "$base/created")" = "$identity:$expected" ] && [ "$actual" = "249856:$((expected-249856))" ] || { phase=failed; echo 'New partition provenance or geometry unavailable; refusing format' >> "$base/log"; save; break; }
+ fi
+ if [ "$step" -ge 2 ]; then [ -s "$base/uuid" ] && [ "$(part_uuid)" = "$(cat "$base/uuid")" ] || { phase=failed; echo 'Filesystem identity changed' >> "$base/log"; save; report; exit; }; fi
+ phase=running; save || error 'Cannot save checkpoint'; printf '\nStep %s: %s\n' "$step" "$cmd" >> "$base/log"
+ case "$cmd" in ram-config|ram-stop) /usr/sbin/s9revive-storage "$cmd" "$size" "$auto" >> "$base/log" 2>&1;; *) /usr/sbin/s9revive-sd "$cmd" >> "$base/log" 2>&1;; esac
+ rc=$?
+ if [ "$rc" = 0 ]; then
+  if [ "$cmd" = create ]; then printf "%s:%s\n" "$identity" "$(cat /sys/block/mmcblk0/size)" > "$base/created"; fi
+  if [ "$cmd" = format ]; then part_uuid > "$base/uuid"; if [ ! -s "$base/uuid" ]; then phase=failed; echo "Filesystem UUID unavailable" >> "$base/log"; save; break; fi; fi
+  step=$((step+1)); phase=ready; case "$op" in create|wipe) [ "$step" != 4 ] || phase=done;; *) phase=done;; esac
+ else phase=failed; echo "Exit status: $rc" >> "$base/log"; fi
+ save || exit 1
+done
+report

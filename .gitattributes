@@ -1,0 +1,34 @@
+# S9Revive - Git attributes
+
+# Normalize text files to Linux line endings
+* text=auto eol=lf
+
+# Linux scripts and configuration
+*.sh text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.ut text eol=lf
+*.uci text eol=lf
+*.conf text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.svg text eol=lf
+Makefile text eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.gif binary
+*.pdf binary
+*.gz binary
+*.zip binary
