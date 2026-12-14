@@ -37,3 +37,8 @@ footer::before {content:none;}
 footer .s9revive-footer {width:100%;text-align:center;line-height:1.6;margin-bottom:12px;}
 footer .s9revive-footer strong {color:var(--primary-color-high);font-size:1.1em;}
 footer .s9revive-footer-contact {margin-top:8px;}
+
+/* Formatting warning: one gentle pulse per poll; no fake progress percentage. */
+.s9revive-format-active {animation:s9revive-format-pulse .9s ease-in-out infinite;}
+@keyframes s9revive-format-pulse {0%,100% {opacity:1;} 50% {opacity:.58;}}
+@media (prefers-reduced-motion:reduce) {.s9revive-format-active {animation:none;}}

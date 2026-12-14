@@ -2,8 +2,8 @@
 set -e
 cd "$(dirname "$0")"
 . ./check-platform.sh
-case "${1:-}" in '') deps=0;; --remove-dependencies) deps=1;; *) echo 'Usage: uninstall.sh [--remove-dependencies]'; exit 1;; esac
-[ "$#" -le 1 ] || exit 1
+[ "$#" = 0 ] || { echo 'Usage: uninstall.sh (OpenWrt packages are always retained)'; exit 1; }
+[ -f /lib/apk/db/installed ] || { echo 'APK database missing'; exit 1; }
 r=/etc/s9revive-recovery
 [ -s "$r/banner" ] && [ -s "$r/index.js" ] || { echo 'Recovery files missing; run updated installer first'; exit 1; }
 mkdir -p /tmp/s9revive/operations
@@ -14,12 +14,6 @@ storage_lock=/tmp/s9revive-storage.lock
 mkdir "$storage_lock" || { echo 'Storage operation active or stale lock'; exit 1; }
 trap 'rmdir "$storage_lock"; rmdir "$lock"' EXIT
 [ -z "$(uci changes luci)" ] || { echo 'Pending LuCI changes'; exit 1; }
-if [ "$deps" = 1 ]; then
- plan=$(apk del --simulate --network=no luci cgi-io parted) || exit 1
- printf '%s\n' "$plan"
- # Fail closed if solver proposes changes outside the audited removal set.
- printf '%s\n' "$plan" | awk '/^\([ 0-9]+\/[0-9]+\)/ { if ($0 !~ /Purging /) exit 1; sub(/^.*Purging /, ""); split($0,a," "); if (a[1] !~ /^(luci|luci-app-package-manager|luci-light|luci-app-firewall|luci-mod-admin-full|luci-mod-network|luci-lib-uqr|luci-mod-status|rpcd-mod-iwinfo|libiwinfo20230701|libiwinfo-data|luci-mod-system|luci-proto-ipv6|luci-proto-ppp|luci-theme-bootstrap|luci-base|cgi-io|liblucihttp-ucode|liblucihttp0|rpcd-mod-luci|rpcd-mod-ucode|ucode-mod-html|ucode-mod-log|rpcd-mod-rrdns|uhttpd-mod-ubus|uhttpd|parted|libparted|libreadline8|libncurses6|terminfo)$/) exit 1 }' || { echo 'Unexpected package changes; refusing removal'; exit 1; }
-fi
 # Release only the dedicated RAM filesystem; never unmount persistent storage.
 [ ! -L /storage ] && [ ! -L /storage/ram ] || { echo 'Unsafe RAM storage path; refusing removal'; exit 1; }
 if awk '$2=="/storage/ram" { found=1 } END { exit !found }' /proc/mounts; then
@@ -29,7 +23,10 @@ fi
 /etc/init.d/s9revive-storage disable
 rm -f /etc/config/s9revive_storage
 rmdir /storage/ram 2>/dev/null || true
-uci set luci.main.mediaurlbase='/luci-static/bootstrap'
+previous=$(cat "$r/mediaurlbase" 2>/dev/null || true)
+case "$previous" in /luci-static/*) ;; *) previous=/luci-static/bootstrap;; esac
+[ "$previous" != /luci-static/s9revive ] && [ -d "/www$previous" ] || previous=/luci-static/bootstrap
+uci set luci.main.mediaurlbase="$previous"
 uci -q delete luci.themes.S9Revive || true
 uci commit luci
 cp "$r/banner" /etc/banner
@@ -39,17 +36,11 @@ rm -f /usr/share/ucode/luci/template/themes/s9revive/header.ut /usr/share/ucode/
 # Remove only empty project-owned directories; preserve any unexpected files.
 rmdir /www/luci-static/resources/view/s9revive /www/luci-static/s9revive /usr/share/ucode/luci/template/themes/s9revive 2>/dev/null || true
 rm -f /tmp/luci-indexcache*
-if [ "$deps" = 1 ]; then
- apk del --network=no luci cgi-io parted
-else
- # LuCI derives its browser resource version from the APK database mtime.
- # Allow one second for timestamp resolution; do not modify database contents.
- [ -f /lib/apk/db/installed ] || { echo 'APK database missing; cannot refresh LuCI resource version'; exit 1; }
- sleep 1
- touch /lib/apk/db/installed
- /etc/init.d/uhttpd restart
-fi
+# Invalidate browser resources without changing APK database contents.
+sleep 1
+touch /lib/apk/db/installed
+/etc/init.d/uhttpd restart
 /etc/init.d/rpcd restart
-rm -f "$r/banner" "$r/index.js" "$r/uninstall.sh" "$r/check-platform.sh"
+rm -f "$r/banner" "$r/index.js" "$r/uninstall.sh" "$r/check-platform.sh" "$r/mediaurlbase"
 rmdir "$r"
 echo 'S9Revive uninstalled. Storage data preserved.'

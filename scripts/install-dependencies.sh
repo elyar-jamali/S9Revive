@@ -1,10 +1,5 @@
 #!/bin/sh
-set -e
-cd "$(dirname "$0")/.."
+# Compatibility entry point; package installation is now a user action.
+cd "$(dirname "$0")/.." || exit 1
 . scripts/check-platform.sh
-command -v apk >/dev/null
-# Use configured repositories, including an offline HTTP mirror if configured.
-apk update
-apk add luci block-mount parted e2fsprogs
-apk info -e luci-base block-mount parted e2fsprogs
- echo 'Dependencies installed.'
+exec sh scripts/check-dependencies.sh

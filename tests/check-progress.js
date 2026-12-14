@@ -1,0 +1,24 @@
+// Exercise the LuCI rendering logic without a live device or DOM.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('src/storage-manager/luci-app-s9revive-storage/htdocs/luci-static/resources/view/s9revive/storage.js', 'utf8');
+let modal, scheduled;
+const ctx = { view:{extend:x=>x}, rpc:{declare:()=>()=>{}}, ui:{showModal:(title,children)=>{modal={title,children};},hideModal:()=>{}}, E:(tag,attrs,children)=>({tag,attrs,children}), clearTimeout:()=>{}, setTimeout:()=>{scheduled=true;return 1;} };
+vm.createContext(ctx);
+vm.runInContext('(function(){'+source.replace('return view.extend(', 'globalThis.progress = progress; return view.extend(')+'})()',ctx);
+const state={operation:'wipe',step:1,phase:'running',active:1,step_elapsed:95,details:''};
+ctx.progress(state,false);
+assert.match(JSON.stringify(modal),/1:35/);
+assert.doesNotMatch(JSON.stringify(modal),/"tag":"progress"/);
+assert.match(JSON.stringify(modal),/s9revive-format-active/);
+assert.match(JSON.stringify(modal),/Do not remove the SD card/);
+assert.ok(scheduled);
+ctx.progress(state,true);
+assert.match(JSON.stringify(modal),/last confirmed/);
+assert.doesNotMatch(JSON.stringify(modal),/s9revive-format-active/);
+assert.match(JSON.stringify(modal),/Reconnecting/);
+ctx.progress({...state,step:4,phase:'done'},false);
+assert.doesNotMatch(JSON.stringify(modal),/"tag":"progress"/);
+assert.match(JSON.stringify(modal),/completed successfully/);
+console.log('Formatting progress rendering checks passed.');

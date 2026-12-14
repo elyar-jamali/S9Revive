@@ -21,7 +21,8 @@ The recovery artifact matches the stock installed status dashboard hash recorded
 
 Subject to owner confirmation that these files contain no incompatible third-party material, the following original components are covered:
 
-- `scripts/*.sh` (project packaging and installers)
+- `scripts/*.sh` and `setup.sh`, `setup.ps1`, `setup.cmd` (project packaging and installers)
+- `tests/**` (original project test scripts and documentation)
 - `src/core/etc/*` (project metadata and banner)
 - `src/dashboard/usr/**` (project RPC and ACL)
 - `src/operation-manager/**` (project background worker)

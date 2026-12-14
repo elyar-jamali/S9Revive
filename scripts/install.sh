@@ -2,21 +2,23 @@
 set -e
 cd "$(dirname "$0")/.."
 . scripts/check-platform.sh
-for c in ucode uci jsonfilter block parted mkfs.ext4; do command -v "$c" >/dev/null || { echo "Missing dependency: $c"; exit 1; }; done
-[ -x /etc/init.d/uhttpd ] && [ -x /etc/init.d/rpcd ] || { echo 'Install LuCI first'; exit 1; }
+sh scripts/check-dependencies.sh
+[ -f /lib/apk/db/installed ] || { echo "APK database missing"; exit 1; }
 [ -z "$(uci changes luci)" ] || { echo 'Commit or revert pending LuCI settings first'; exit 1; }
 # Hold the same operation lock as the background engine throughout installation.
 mkdir -p /tmp/s9revive/operations
 lock=/tmp/s9revive/operations/lock
 mkdir "$lock" || { echo 'Operation active or stale lock'; exit 1; }
 trap 'rmdir "$lock"' EXIT
-[ ! -d /tmp/s9revive-storage.lock ] || { echo 'Storage busy'; exit 1; }
+storage_lock=/tmp/s9revive-storage.lock
+mkdir "$storage_lock" || { echo 'Storage busy'; exit 1; }
+trap 'rmdir "$storage_lock"; rmdir "$lock"' EXIT
 # Validate all templates before touching installed files.
 for f in src/theme/usr/share/ucode/luci/template/themes/s9revive/*.ut; do ucode -T -c -o /dev/null "$f"; done
 s=src/storage-manager/luci-app-s9revive-storage
 for f in src/operation-manager/root/usr/sbin/* "$s"/root/usr/sbin/* "$s"/root/usr/libexec/rpcd/* "$s"/root/etc/init.d/* src/dashboard/usr/libexec/rpcd/*; do sh -n "$f"; done
 version=$(jsonfilter -i src/core/etc/s9revive-release -e '@.version')
-[ "$version" = 0.1.0 ]
+printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
 # Preserve original files on fresh installations; legacy installations use recovery payload.
 recovery=/etc/s9revive-recovery
 mkdir -p "$recovery"
@@ -26,6 +28,12 @@ if [ ! -f "$recovery/banner" ]; then
 fi
 if [ ! -f "$recovery/index.js" ]; then
  if [ -f /etc/s9revive-release ]; then cp src/recovery/luci-status-index.js "$recovery/index.js"; else cp /www/luci-static/resources/view/status/index.js "$recovery/index.js"; fi
+fi
+# Existing v0.1.0 installations did not record the previous theme.
+if [ ! -f "$recovery/mediaurlbase" ]; then
+ previous=$(uci -q get luci.main.mediaurlbase || true)
+ case "$previous" in ''|/luci-static/s9revive) previous=/luci-static/bootstrap;; esac
+ printf '%s\n' "$previous" > "$recovery/mediaurlbase"
 fi
 cp scripts/uninstall.sh "$recovery/uninstall.sh"
 cp scripts/check-platform.sh "$recovery/check-platform.sh"
@@ -56,4 +64,4 @@ touch /lib/apk/db/installed
 /etc/init.d/rpcd restart
 /etc/init.d/uhttpd enable
 /etc/init.d/uhttpd restart
-echo 'S9Revive v0.1.0 installed.'
+printf 'S9Revive v%s installed.\n' "$version"

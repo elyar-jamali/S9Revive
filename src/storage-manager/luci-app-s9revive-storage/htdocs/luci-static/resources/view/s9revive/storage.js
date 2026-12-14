@@ -6,6 +6,7 @@ var status=rpc.declare({object:'s9revive.storage',method:'status'}), config=rpc.
 var ramAuto=rpc.declare({object:'s9revive.storage',method:'ram_auto',params:['autostart']}),sdAction=rpc.declare({object:'s9revive.storage',method:'sd_action',params:['action']});
 var operation=rpc.declare({object:'s9revive.storage',method:'operation',params:['action','operation','size','autostart']});
 var pollTimer, lastState;
+function formatElapsed(seconds){seconds=Math.max(0,Number(seconds)||0);return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');}
 function progress(s, disconnected){
  clearTimeout(pollTimer);
  if(s && s.operation && !s.error)lastState=s;
@@ -16,6 +17,13 @@ function progress(s, disconnected){
  var unsafe=(s.operation==='create'&&s.step<2)||(s.operation==='wipe'&&s.step===1)||s.operation==='delete'||s.operation==='ram-stop';
  var children=[E('p',{},s.operation.indexOf('ram-')===0?'Device: /storage/ram':'Device: /dev/mmcblk0p3')];
  labels.forEach(function(l,i){children.push(E('p',{},(i<s.step?'✓ Done — ':i===s.step?(s.phase==='failed'?'✗ Failed — ':s.phase==='running'?'Running — ':'Pending — '):'Pending — ')+l));});
+ if((s.operation==='create'||s.operation==='wipe')&&s.step===1&&s.phase==='running'){
+ var elapsed=Number(s.step_elapsed)||0;
+ children.push(E('div',{style:'padding:12px;border:1px solid #dce4e8;border-radius:6px'},[
+ E('p',{'role':'status'},'Formatting EXT4 — elapsed '+formatElapsed(elapsed)+(disconnected?' (last confirmed)':'')),
+ E('p',{'class':disconnected?'s9revive-format-warning':'s9revive-format-warning s9revive-format-active',style:'color:#c62828;font-weight:600'},'Depending on the card capacity and speed, formatting may take several minutes. Do not remove the SD card or disconnect power.')
+ ]));
+ }
  if(s.phase==='failed'||s.phase==='interrupted'){
  children.push(E('h4',{},s.phase==='failed'?'Operation failed':'Operation interrupted or running'),E('p',{},'Reason: '+(s.details||'Backend result unavailable')),E('p',{},unsafe?'Inspect the partition layout and filesystem before continuing. Do not repeat formatting blindly.':'Resolve the reported error (check mount availability, active services and free space), then retry.'),E('details',{},[E('summary',{},'Technical details'),E('pre',{},s.details||'No output'),E('button',{class:'btn',click:function(){var t=E('textarea',{},s.details||'No output');document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}},'Copy error details')]));
  }

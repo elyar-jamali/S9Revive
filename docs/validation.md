@@ -24,3 +24,33 @@ Tested scripts (SHA-256):
 Recovery dashboard hash matched the stock dashboard installed on the test board: `daaa810606420b738d74ed1c1c4d6a9db4be52b799bf4c3722580cb33a12b2ee` (3524 bytes). This is an artifact identity check, not an independent verification of every package signature.
 
 Not validated: NAND boot, other snapshots, other boards, failure injection, busy RAM handling, simultaneous storage operations, or package ownership tracking. No automated full integration suite exists yet.
+
+## v0.1.1 — 2026-12-14
+
+Manual results reported by the project owner on the existing physical SD-boot test board, using the same OpenWrt build listed above. These are acceptance observations, not an exhaustive independent integration audit.
+
+| Test | Result |
+| --- | --- |
+| Windows interactive setup, discovery and manual selection | Pass |
+| SSH with one password prompt and with no root password | Pass; root password restored afterward |
+| Payload SHA-256 verification and install/update | Pass |
+| Ordered menus, colored output and screen separation | Accepted |
+| Formatting elapsed timer and warning display | Accepted |
+| Uninstaller and retention of OpenWrt packages and SD data | Pass (owner confirmation) |
+| WSL2 manual SSH connection with single-session installer | Pass |
+| WSL2 automatic discovery across NAT | Board not found; physical LAN subnet absent from WSL interfaces |
+| Ubuntu Server / VirtualBox bridged IPv4 discovery | Pass; board detected at 192.168.137.2 |
+| Ubuntu requirements, installed version, update and exit | Pass (owner confirmation) |
+| Wi-Fi discovery and custom SSH port end-to-end | Not independently verified |
+| NAND boot, other hardware/builds and failure injection | Not validated |
+
+Local checks rerun on the final-review source: `sh tests/check-local.sh`, `sh tests/check-dependencies-mock.sh`, `python3 tests/check-setup-session.py` all passed. These do not replace hardware tests. PowerShell runtime results are from the owner, not the local review environment.
+
+Reviewed executable SHA-256 values:
+
+- `scripts/install.sh`: `c12a34f42ba0c31d51e16abf9dbf78896d68080064f9177e7c139719049cf8b3`
+- `scripts/uninstall.sh`: `458d4bc36a3ca2f34884257b9f367a96c6f6824b50f904cf42d922da2ced7e79`
+- `setup.ps1`: `0042298dd79b3242457e2e062a15e55511ff5e408762a02df6e4dfdea5bacaa5`
+- `setup.sh`: `c42a90479a19264b1b484bcfeb4f1af3fb0606d62111d3cc2f0d7463f304cdfd`
+
+Hashes identify the reviewed source bytes. See the release checksum for the packaged archive.

@@ -4,7 +4,7 @@
 		</div>
 		<footer>
             <div class="s9revive-footer">
-                <strong>{{ entityencode(sr.name ?? 'S9Revive') }} v{{ entityencode(sr.version ?? '0.1.0') }}</strong>
+                <strong>{{ entityencode(sr.name ?? 'S9Revive') }} v{{ entityencode(sr.version ?? '0.1.1') }}</strong>
                 <div>Modular Embedded Linux Platform</div>
                 <div>Repurpose. Extend. Build.</div>
                 <div class="s9revive-footer-contact">Developed by Elyar Jamali</div>

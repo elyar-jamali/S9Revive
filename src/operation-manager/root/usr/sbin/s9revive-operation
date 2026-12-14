@@ -5,8 +5,9 @@ base=/tmp/s9revive/operations
 mkdir -p "$base"
 . /usr/share/libubox/jshn.sh
 state=$base/state
-save(){ printf '%s\n' "$op" "$step" "$phase" "$auto" "$identity" "$size" > "$state.new" && mv "$state.new" "$state"; }
-load(){ { read -r op; read -r step; read -r phase; read -r auto; read -r identity; read -r size || size=64; } < "$state"; }
+uptime_seconds(){ cut -d. -f1 /proc/uptime; }
+save(){ printf '%s\n' "$op" "$step" "$phase" "$auto" "$identity" "$size" "${started:-0}" > "$state.new" && mv "$state.new" "$state"; }
+load(){ { read -r op; read -r step; read -r phase; read -r auto; read -r identity; read -r size || size=64; read -r started || started=0; } < "$state"; }
 identity_now(){ cat /sys/block/mmcblk0/device/cid; }
 part_uuid(){ block info /dev/mmcblk0p3 | sed -n 's/.* UUID="\([0-9a-fA-F-]*\)".*/\1/p'; }
 report(){ json_init; if [ -f "$state" ]; then load; json_add_string operation "$op"; json_add_int step "$step"; if [ "$phase" = running ] || [ "$phase" = ready ]; then
@@ -15,7 +16,9 @@ report(){ json_init; if [ -f "$state" ]; then load; json_add_string operation "$
   if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then phase=interrupted; fi
  elif [ "$phase" = running ]; then phase=interrupted; fi
  fi
- json_add_string phase "$phase"; json_add_int active "$([ -d "$base/lock" ] && echo 1 || echo 0)"; json_add_string details "$(tail -c 8192 "$base/log" 2>/dev/null)"; fi; json_dump; }
+ elapsed=0
+ if [ "${started:-0}" -gt 0 ] && [ "$phase" = running ]; then elapsed=$(( $(uptime_seconds) - started )); [ "$elapsed" -ge 0 ] || elapsed=0; fi
+ json_add_int step_elapsed "$elapsed"; json_add_string phase "$phase"; json_add_int active "$([ -d "$base/lock" ] && echo 1 || echo 0)"; json_add_string details "$(tail -c 8192 "$base/log" 2>/dev/null)"; fi; json_dump; }
 error(){ json_init; json_add_string error "$*"; json_dump; exit 0; }
 [ "$1" != status ] || { report; exit; }
 # Worker inherits the lock; RPC returns without waiting for storage I/O.
@@ -30,7 +33,7 @@ fi
 case "$1" in
 start)
  if [ -f "$state" ]; then load; [ "$phase" = done ] || error 'Resume or discard existing operation'; fi
- op="$2"; step=0; phase=ready; auto=1; size=64; identity=ram
+ op="$2"; started=0; step=0; phase=ready; auto=1; size=64; identity=ram
  case "$op" in
  create|wipe|delete|mount|unmount) identity=$(identity_now) || error 'SD unavailable';;
  ram-config) size="$3"; auto="$4"; case "$size" in 16|32|64|128) ;; *) error 'Invalid capacity';; esac; case "$auto" in 0|1) ;; *) error 'Invalid autostart';; esac;;
@@ -62,7 +65,7 @@ while [ "$phase" = ready ]; do
   [ -f "$base/created" ] && [ "$(cat "$base/created")" = "$identity:$expected" ] && [ "$actual" = "249856:$((expected-249856))" ] || { phase=failed; echo 'New partition provenance or geometry unavailable; refusing format' >> "$base/log"; save; break; }
  fi
  if [ "$step" -ge 2 ]; then [ -s "$base/uuid" ] && [ "$(part_uuid)" = "$(cat "$base/uuid")" ] || { phase=failed; echo 'Filesystem identity changed' >> "$base/log"; save; report; exit; }; fi
- phase=running; save || error 'Cannot save checkpoint'; printf '\nStep %s: %s\n' "$step" "$cmd" >> "$base/log"
+ started=$(uptime_seconds); phase=running; save || error 'Cannot save checkpoint'; printf '\nStep %s: %s\n' "$step" "$cmd" >> "$base/log"
  case "$cmd" in ram-config|ram-stop) /usr/sbin/s9revive-storage "$cmd" "$size" "$auto" >> "$base/log" 2>&1;; *) /usr/sbin/s9revive-sd "$cmd" >> "$base/log" 2>&1;; esac
  rc=$?
  if [ "$rc" = 0 ]; then
