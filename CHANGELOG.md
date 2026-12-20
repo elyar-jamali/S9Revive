@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — 2026-12-20
+
+- One S9Revive package for compatible OpenWrt running on SD Extroot or internal NAND; independent NAND provisioning.
+- Native APK progress, conditional rsync prerequisites and explicit yes/no SSH host-key replacement after fingerprint verification.
+- SD Extroot planning, destructive-change confirmation, copy and fstab verification, reboot and reconnect gate integrated into Install / Update.
+- Storage Manager auto refresh, correct Extroot usage attribution and safe SD removal guidance.
+- Reset hostname on install/update; retire legacy in-place uninstaller.
+- Automatic SD Extroot creation, Windows installation/reconnect, Ubuntu Server update with unchanged persistent data and partition UUID, NAND installation, FAT32 transfer and automatic card inventory refresh validated on the tested PCB. See docs/validation.md for remaining limitations.
+
 ## 0.1.1 — 2026-12-14
 
 - Read-only dependency checker; explicit optional prerequisite installation through host setup.

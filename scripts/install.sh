@@ -3,7 +3,11 @@ set -e
 cd "$(dirname "$0")/.."
 . scripts/check-platform.sh
 sh scripts/check-dependencies.sh
+mode=$(sh src/core/usr/sbin/s9revive-boot-mode)
+state=$(sh scripts/prepare-extroot.sh status)
+case "$mode:$state" in SD:EXTROOT_ACTIVE|NAND:EXTROOT_NOT_REQUIRED) :;; *) echo 'ERROR Activate verified Extroot or NAND overlay before installing'; exit 1;; esac
 [ -f /lib/apk/db/installed ] || { echo "APK database missing"; exit 1; }
+[ -z "$(uci changes system)" ] || { echo "Commit or revert pending system settings first"; exit 1; }
 [ -z "$(uci changes luci)" ] || { echo 'Commit or revert pending LuCI settings first'; exit 1; }
 # Hold the same operation lock as the background engine throughout installation.
 mkdir -p /tmp/s9revive/operations
@@ -16,29 +20,16 @@ trap 'rmdir "$storage_lock"; rmdir "$lock"' EXIT
 # Validate all templates before touching installed files.
 for f in src/theme/usr/share/ucode/luci/template/themes/s9revive/*.ut; do ucode -T -c -o /dev/null "$f"; done
 s=src/storage-manager/luci-app-s9revive-storage
-for f in src/operation-manager/root/usr/sbin/* "$s"/root/usr/sbin/* "$s"/root/usr/libexec/rpcd/* "$s"/root/etc/init.d/* src/dashboard/usr/libexec/rpcd/*; do sh -n "$f"; done
+for f in src/operation-manager/root/usr/sbin/* "$s"/root/usr/sbin/* "$s"/root/usr/libexec/rpcd/* "$s"/root/etc/init.d/* src/dashboard/usr/libexec/rpcd/* src/core/usr/sbin/*; do sh -n "$f"; done
 version=$(jsonfilter -i src/core/etc/s9revive-release -e '@.version')
 printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
-# Preserve original files on fresh installations; legacy installations use recovery payload.
-recovery=/etc/s9revive-recovery
-mkdir -p "$recovery"
-chmod 700 "$recovery"
-if [ ! -f "$recovery/banner" ]; then
- if [ -f /etc/s9revive-release ]; then cp /rom/etc/banner "$recovery/banner"; else cp /etc/banner "$recovery/banner"; fi
+# Disable the legacy in-place uninstaller without deleting recovery backups.
+if [ -d /etc/s9revive-recovery ] && [ ! -L /etc/s9revive-recovery ]; then
+ rm -f /etc/s9revive-recovery/uninstall.sh
 fi
-if [ ! -f "$recovery/index.js" ]; then
- if [ -f /etc/s9revive-release ]; then cp src/recovery/luci-status-index.js "$recovery/index.js"; else cp /www/luci-static/resources/view/status/index.js "$recovery/index.js"; fi
-fi
-# Existing v0.1.0 installations did not record the previous theme.
-if [ ! -f "$recovery/mediaurlbase" ]; then
- previous=$(uci -q get luci.main.mediaurlbase || true)
- case "$previous" in ''|/luci-static/s9revive) previous=/luci-static/bootstrap;; esac
- printf '%s\n' "$previous" > "$recovery/mediaurlbase"
-fi
-cp scripts/uninstall.sh "$recovery/uninstall.sh"
-cp scripts/check-platform.sh "$recovery/check-platform.sh"
-chmod 700 "$recovery/uninstall.sh"
 # Install only explicit payload trees; never execute storage operations here.
+cp -a src/core/usr/. /usr/
+chmod 755 /usr/sbin/s9revive-boot-mode
 cp -a src/theme/usr/. /usr/
 cp -a src/theme/www/. /www/
 cp -a src/dashboard/usr/. /usr/
@@ -54,6 +45,11 @@ sed "s/@VERSION@/$version/g" src/core/etc/banner.in > /etc/banner
 uci set luci.themes.S9Revive='/luci-static/s9revive'
 uci set luci.main.mediaurlbase='/luci-static/s9revive'
 uci commit luci
+[ ! -L /storage ] && [ ! -L /storage/data ] || { echo "Unsafe storage path"; exit 1; }
+mkdir -p /storage/data
+uci set 'system.@system[0].hostname=S9Revive'
+uci commit system
+echo S9Revive > /proc/sys/kernel/hostname
 /etc/init.d/s9revive-storage enable
 rm -f /tmp/luci-indexcache*
 # LuCI derives its browser resource version from the APK database mtime.

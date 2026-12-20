@@ -30,8 +30,8 @@ body.modal-overlay-active:has(.modal.login) #modal_overlay {background:linear-gr
 pre,code {direction:ltr;unicode-bidi:isolate;}
 
 /* S9Revive branding v0.2: top-level menu only. */
-header #topmenu > li.s9revive-menu-accent > a {background:#DDF1EF;color:#167A79;border-radius:4px;}
-header #topmenu > li.s9revive-menu-accent > a:hover,header #topmenu > li.s9revive-menu-accent > a:focus-visible {background:#C5E7E3;color:#163D50;}
+header #topmenu > li.s9revive-menu-accent > a {background:#168A89;color:#fff;border-radius:4px;}
+header #topmenu > li.s9revive-menu-accent > a:hover,header #topmenu > li.s9revive-menu-accent > a:focus-visible {background:#168A89;color:#fff;}
 header #topmenu > li.s9revive-menu-current > a,header #topmenu > li.s9revive-menu-accent.open > a {background:#168A89;color:#fff;}
 footer::before {content:none;}
 footer .s9revive-footer {width:100%;text-align:center;line-height:1.6;margin-bottom:12px;}

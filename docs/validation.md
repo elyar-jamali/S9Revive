@@ -54,3 +54,28 @@ Reviewed executable SHA-256 values:
 - `setup.sh`: `c42a90479a19264b1b484bcfeb4f1af3fb0606d62111d3cc2f0d7463f304cdfd`
 
 Hashes identify the reviewed source bytes. See the release checksum for the packaged archive.
+
+## v0.2.0 — 2026-12-19
+
+Owner-reported hardware acceptance on the Bitmain Antminer S9 Series control board `Antminer_ControlBoard_XC7Z010_V1.3`, running OpenWrt SNAPSHOT r38722-60c7bca644 (kernel 6.18.66). These tests apply to the stated PCB, image and procedures; they are not a general compatibility or production-reliability guarantee.
+
+| Test | Result |
+| --- | --- |
+| NAND boot without SD and 227 MiB JFFS2 overlay | Pass; persistence after reboot |
+| S9Revive install on prepared NAND and LuCI access | Pass |
+| FAT32 SD data-card formatting and Windows/board file transfer | Pass |
+| Manual SD Extroot copy with ACLs/xattrs and whiteouts | Pass; 17 character whiteouts preserved in manual test |
+| Automatic SD Extroot preparation on Windows, including confirmed recreation of p3 | Pass after fstab fix |
+| Destination/source fstab verification, reboot and SSH reconnect | Pass |
+| Active EXT4 overlay and S9Revive install after migration | Pass; `/dev/mmcblk0p3`, approximately 7.2 GiB filesystem, 6.8 GiB available |
+| Persistence after subsequent reboot | Pass |
+| Ubuntu Server (VirtualBox) setup and update | Pass |
+| Update without reformatting active Overlay | Pass; test file and partition UUID unchanged |
+| Native APK output and missing-package reporting in Windows | Pass; online feed errors observed and matching offline packages used for local testing |
+| Changed SSH host-key workflow | Prior VERIFIED path exercised on Ubuntu; final yes/no path covered by mock test; new prompt not separately exercised on real Windows |
+| Storage Manager Extroot usage attribution, protected partitions and alignment | Owner visual confirmation of layout; latest minor label/spacing changes also covered by mock DOM |
+| SD inventory Auto Refresh during card removal/reinsertion in NAND boot | Pass (owner confirmation) |
+
+The manual NAND investigation preserved the boot/BBT reserved regions. The NAND provisioning procedure remains independent of this package, and the 1-bit/512-byte ECC warning on the tested NAND has not been resolved. A successful boot is not evidence of long-term NAND reliability.
+
+Remaining limitations: no exhaustive failure-injection or power-loss-during-write testing; no general guarantee for other S9 Series PCB revisions, newer OpenWrt snapshots, Wi-Fi discovery, custom-port end-to-end sessions, or all SD hotplug/auto-mount and EXT4 removable-card scenarios. The validated boot media do not make unsupported layouts safe. Use backups and matching feeds. No firmware or package mirror is distributed with S9Revive.

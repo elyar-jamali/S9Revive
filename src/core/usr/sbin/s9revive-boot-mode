@@ -1,0 +1,31 @@
+
+#!/bin/sh
+
+# S9Revive Core
+# Detect the active system storage.
+# Supported modes: SD, NAND
+# Reserved for future support: USB
+
+rootdev="$(awk '{
+    for (i = 1; i <= NF; i++) {
+        if ($i ~ /^root=/) {
+            sub(/^root=/, "", $i)
+            print $i
+            exit
+        }
+    }
+}' /proc/cmdline)"
+
+case "$rootdev" in
+    /dev/mmcblk[0-9]*p[0-9]*)
+        echo SD
+        ;;
+
+    /dev/mtdblock[0-9]*|/dev/ubiblock*|/dev/ubi*|ubi*)
+        echo NAND
+        ;;
+
+    *)
+        echo Unknown
+        ;;
+esac

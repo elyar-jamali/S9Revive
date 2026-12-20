@@ -36,18 +36,37 @@ printf '%s  payload.tar.gz\n' "$hash" | sha256sum -c -
 tar -xzf payload.tar.gz
 rm -f payload.tar.gz
 printf '%s STAGED\n' "$marker"
+prepared=0
 while IFS= read -r request; do
  case "$request" in
+ extroot-reboot)
+  if [ "$prepared" != 1 ]; then printf 'ERROR No verified Extroot preparation in this session\n%s RESULT 1\n' "$marker"; continue; fi
+  sync
+  # Schedule only after explicit host confirmation; detach all SSH descriptors.
+  (trap '' HUP; sleep 2; exec reboot) </dev/null >/dev/null 2>&1 &
+  printf '%s RESULT 0\n' "$marker"; exit 0;;
  exit) printf '%s RESULT 0\n' "$marker"; exit 0;;
- check|install|uninstall|status) set -- "$request";;
+ check|install|status|extroot-status|extroot-plan) set -- "$request";;
+ 'extroot-apply '*)
+  set -f; set -- $request; set +f
+  [ "$#" = 2 ] || exit 2
+  case "$2" in ''|*[!a-f0-9]*) exit 2;; esac
+  [ "${#2}" = 64 ] || exit 2;;
  'packages '*)
   # Split only this fixed allow-list; never evaluate or glob user input.
   set -f; set -- $request; set +f
   [ "$#" -gt 1 ] || exit 2
-  for p in "$@"; do case "$p" in packages|luci|cgi-io|block-mount|parted|e2fsprogs) ;; *) exit 2;; esac; done;;
+  for p in "$@"; do case "$p" in packages|luci|cgi-io|block-mount|parted|e2fsprogs|dosfstools|rsync|all) ;; *) exit 2;; esac; done;;
  *) printf 'ERROR Invalid setup action\n%s RESULT 2\n' "$marker"; continue;;
  esac
  rc=0
- sh scripts/setup-device.sh "$@" </dev/null 2>&1 || rc=$?
+ # Normalize carriage-return progress into lines without losing the APK exit code.
+ rm -f action.rc
+ ( rc=0; sh scripts/setup-device.sh "$@" </dev/null 2>&1 || rc=$?; printf '%s\n' "$rc" > action.rc ) | tr '\r' '\n'
+ [ -s action.rc ] || exit 1
+ rc=$(cat action.rc); rm -f action.rc
+ if [ "$1" = extroot-apply ]; then
+  prepared=0; [ "$rc" != 0 ] || prepared=1
+ fi
  printf '\n%s RESULT %s\n' "$marker" "$rc"
 done

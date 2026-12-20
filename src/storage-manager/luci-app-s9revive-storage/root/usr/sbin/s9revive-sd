@@ -3,30 +3,75 @@ set -eu
 fail(){ echo "$*" >&2; exit 1; }
 mkdir /tmp/s9revive-storage.lock 2>/dev/null || fail 'Storage busy'
 trap 'rmdir /tmp/s9revive-storage.lock' EXIT
-# Only the verified S9 SD layout is supported in this release.
-grep -qw 'root=/dev/mmcblk0p2' /proc/cmdline || fail 'Unsupported boot layout'
-d=/dev/mmcblk0; p=${d}p3; m=/storage/sd
-layout(){ parted -m -s "$d" unit s print; }
-l=$(layout) || fail 'Cannot read partition table'
-printf '%s\n' "$l" | grep -q ':msdos:' || fail 'Expected MBR'
-printf '%s\n' "$l" | grep -q '^1:2048s:34815s:' || fail 'Unexpected boot partition'
-printf '%s\n' "$l" | grep -q '^2:36864s:249855s:' || fail 'Unexpected system partition'
-[ "$(cat /sys/block/mmcblk0/queue/logical_block_size)" = 512 ] || fail 'Unexpected sector size'
+[ "$(/usr/sbin/s9revive-boot-mode)" = NAND ] || fail 'SD management requires NAND boot'
+# Require the verified NAND root and overlay, not just a command-line hint.
+# Verify actual block identity even when Linux reports /dev/root as the source.
+[ "$(cat /sys/class/mtd/mtd2/name)" = rootfs ] &&
+ [ "$(cat /sys/class/mtd/mtd3/name)" = rootfs_data ] || fail 'Unverified NAND partition labels'
+romdev=$(cat /sys/class/block/mtdblock2/dev) || fail 'NAND root device unavailable'
+[ -n "$romdev" ] || fail 'NAND root identity unavailable'
+awk -v dev="$romdev" '
+ $5=="/rom" { for(i=7;i<=NF;i++) if($i=="-") { r=($3==dev && $(i+1)=="squashfs"); break } }
+ END { exit !r }
+' /proc/self/mountinfo || fail 'Unverified NAND ROM device'
+awk '
+ $2=="/overlay" { o=($1=="/dev/mtdblock3" && $3=="jffs2") }
+ $2=="/" { r=($3=="overlay" && $4 ~ /(^|,)upperdir=\/overlay\/upper(,|$)/ && $4 ~ /(^|,)workdir=\/overlay\/work(,|$)/) }
+ END { exit !(r&&o) }
+' /proc/mounts || fail 'Unverified NAND overlay mounts'
+d=/dev/mmcblk0; p=${d}p1; m=/storage/sd
+[ -b "$d" ] && [ -r /sys/block/mmcblk0/device/cid ] || fail 'SD unavailable'
+cid=$(cat /sys/block/mmcblk0/device/cid)
+[ -n "$cid" ] || fail 'SD identity unavailable'
+[ -z "${3:-}" ] || [ "$cid" = "$3" ] || fail 'SD identity changed'
 [ ! -L /storage ] && [ ! -L "$m" ] || fail 'Unsafe mount path'
-exists(){ printf '%s\n' "$l" | grep -q '^3:'; }
-valid(){ exists && printf '%s\n' "$l" | grep -q '^3:249856s:' && [ -b "$p" ] && [ "$(cat /sys/class/block/mmcblk0p3/start)" = 249856 ] && [ "$(cat /sys/class/block/mmcblk0p3/size)" = "$(printf '%s\n' "$l" | awk -F: '$1==3 {sub(/s$/,"",$4);print $4}')" ] || fail 'Partition missing or kernel table stale; reboot and retry'; }
-idle(){ awk -v p="$p" -v m="$m" '$1==p || $2==m || index($2,m"/")==1 {bad=1} END{exit bad}' /proc/mounts || fail 'Unmount storage first'; [ -z "$(ls -A /sys/class/block/mmcblk0p3/holders 2>/dev/null)" ] || fail 'Partition in use'; ! grep -q "^$p " /proc/swaps || fail 'Partition used as swap'; }
+identity(){ [ "$(cat /sys/block/mmcblk0/device/cid)" = "$cid" ] || fail 'SD identity changed'; }
+layout(){ parted -m -s "$d" unit s print; }
+valid(){
+ l=$(layout) || fail 'Cannot read partition table'
+ printf '%s\n' "$l" | awk -F: 'NR==2 {if ($6!="msdos" && $6!="gpt") exit 1} $1~/^[0-9]+$/ {n++; if($1!=1) exit 1} END{if(n!=1) exit 1}' || fail 'Expected one SD partition'
+ [ -b "$p" ] || fail 'Partition missing'
+ [ "$(cat /sys/block/mmcblk0/queue/logical_block_size)" = 512 ] || fail 'Unsupported sector size'
+ [ "$(cat /sys/class/block/mmcblk0p1/start):$(cat /sys/class/block/mmcblk0p1/size)" = "$(printf '%s\n' "$l" | awk -F: '$1==1 {gsub(/s/,"",$2);gsub(/s/,"",$4);print $2":"$4}')" ] || fail 'Kernel partition table stale; reboot and inspect'
+}
+idle(){
+ awk -v d="$d" -v m="$m" 'index($1,d)==1 || $2==m || index($2,m"/")==1 {bad=1} END{exit bad}' /proc/mounts || fail 'Unmount SD first'
+ ! grep -q '^/dev/mmcblk0' /proc/swaps || fail 'SD used as swap'
+ for h in /sys/class/block/mmcblk0*/holders; do [ ! -d "$h" ] || [ -z "$(ls -A "$h")" ] || fail 'SD device in use'; done
+ for f in /sys/block/loop*/loop/backing_file; do [ ! -r "$f" ] || ! grep -q 'mmcblk0' "$f" || fail 'SD used by loop device'; done
+}
+fs(){ block info "$p" | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p'; }
 uuid(){ block info "$p" | sed -n 's/.* UUID="\([0-9a-fA-F-]*\)".*/\1/p'; }
-ext4(){ block info "$p" | grep -q 'TYPE="ext4"' || fail 'EXT4 filesystem required'; }
-case "$1" in
-create)
- ! exists || fail 'Partition already exists'; ! printf '%s\n' "$l" | grep -q '^4:' || fail 'Unexpected fourth partition'; command -v mkfs.ext4 >/dev/null || fail 'mkfs.ext4 missing'; grep -qw ext4 /proc/filesystems || fail 'EXT4 support unavailable';
- parted -s "$d" unit s mkpart primary ext4 249856s 100% || fail 'Partition creation may require reboot; refresh before retrying'; sync;;
-format) valid; idle; command -v mkfs.ext4 >/dev/null || fail 'mkfs.ext4 missing'; grep -qw ext4 /proc/filesystems || fail 'EXT4 support unavailable'; uci -q delete fstab.s9revive_sd || :; uci commit fstab; mkfs.ext4 -F -L S9ReviveStorage "$p"; sync;;
-mount) valid; ext4; if awk -v p="$p" -v m="$m" '$1==p && $2==m && $3=="ext4" {ok=1} END{exit !ok}' /proc/mounts; then mkdir -p "$m/modules" "$m/data" "$m/backups"; exit 0; fi; idle; mkdir -p "$m"; [ -z "$(ls -A "$m")" ] || fail 'Mount directory not empty'; mount -t ext4 -o nosuid,nodev "$p" "$m"; mkdir -p "$m/modules" "$m/data" "$m/backups";;
-unmount) valid; awk -v p="$p" -v m="$m" '$1==p && $2==m && $3=="ext4" {ok=1} END{exit !ok}' /proc/mounts || fail 'Storage not mounted'; sync; umount "$m";;
-auto-on) valid; ext4; mkdir -p "$m"; u=$(uuid); [ -n "$u" ] || fail 'UUID unavailable'; uci set fstab.s9revive_sd=mount; uci set fstab.s9revive_sd.uuid="$u"; uci set fstab.s9revive_sd.target="$m"; uci set fstab.s9revive_sd.options='nosuid,nodev'; uci set fstab.s9revive_sd.enabled=1; uci commit fstab;;
-auto-off) uci -q delete fstab.s9revive_sd || :; uci commit fstab;;
-delete) valid; idle; uci -q delete fstab.s9revive_sd || :; uci commit fstab; parted -s "$d" rm 3 || fail 'Partition table may require reboot; refresh before retrying'; sync;;
+supported(){ t=$(fs); case "$t" in ext4|vfat|msdos) ;; *) fail 'Unsupported filesystem';; esac; grep -qw "$t" /proc/filesystems || fail 'Filesystem driver unavailable'; }
+clear_auto(){ uci -q delete fstab.s9revive_sd || :; uci commit fstab; }
+case "${1:-}" in
+prepare)
+ idle; identity; case "${2:-}" in ext4) command -v mkfs.ext4 >/dev/null;; fat32) command -v mkfs.fat >/dev/null;; *) fail 'Invalid filesystem';; esac || fail 'Formatter unavailable'
+ [ "$(cat /sys/block/mmcblk0/queue/logical_block_size)" = 512 ] || fail 'Unsupported sector size'
+ clear_auto
+ parted -s "$d" mklabel msdos || fail 'Partition table creation failed'
+ case "$2" in ext4) kind=ext4;; fat32) kind=fat32;; esac
+ parted -s "$d" unit s mkpart primary "$kind" 2048s 100% || fail 'Partition creation failed; inspect before retry'
+ sync; identity; valid
+ ;;
+format)
+ valid; idle; identity
+ [ -s /tmp/s9revive/operations/created ] && [ "$(cat /tmp/s9revive/operations/created)" = "$cid:$(cat /sys/block/mmcblk0/size)" ] || fail 'New partition provenance unavailable'
+ [ "$(cat /sys/class/block/mmcblk0p1/start)" = 2048 ] || fail 'Unexpected new partition start'
+ case "${2:-}" in ext4) mkfs.ext4 -F -L S9ReviveStorage "$p";; fat32) mkfs.fat -F 32 -n S9REVIVE "$p";; *) fail 'Invalid filesystem';; esac
+ sync; identity; supported
+ ;;
+mount)
+ valid; supported; identity
+ if awk -v p="$p" -v m="$m" '$1==p && $2==m {ok=1} END{exit !ok}' /proc/mounts; then exit 0; fi
+ idle; mkdir -p "$m"; [ -z "$(ls -A "$m")" ] || fail 'Mount directory not empty'
+ mount -t "$t" -o nosuid,nodev "$p" "$m"
+ ;;
+unmount)
+ valid; identity; awk -v p="$p" -v m="$m" '$1==p && $2==m {ok=1} END{exit !ok}' /proc/mounts || fail 'Storage not mounted'; sync; umount "$m"; echo 'Safe to remove SD card.';;
+auto-on)
+ valid; supported; identity; u=$(uuid); [ -n "$u" ] || fail 'UUID unavailable'; mkdir -p "$m"
+ uci set fstab.s9revive_sd=mount; uci set fstab.s9revive_sd.uuid="$u"; uci set fstab.s9revive_sd.target="$m"; uci set fstab.s9revive_sd.options='nosuid,nodev'; uci set fstab.s9revive_sd.enabled=1; uci commit fstab;;
+auto-off) clear_auto;;
 *) fail 'Invalid operation';;
 esac

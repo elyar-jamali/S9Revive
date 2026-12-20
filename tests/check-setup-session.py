@@ -13,7 +13,7 @@ SESSION = ROOT / 'scripts/setup-session.sh'
 
 def payload():
     stream = io.BytesIO()
-    data = b'#!/bin/sh\ncase "$1" in check) echo "OK mock dependency";; install) echo "S9Revive v0.1.1 installed.";; status) echo "ERROR mock failure"; exit 7;; *) exit 2;; esac\n'
+    data = b'#!/bin/sh\ncase "$1" in check) echo "OK mock dependency";; install) echo "S9Revive v0.1.1 installed.";; status) echo "ERROR mock failure"; exit 7;; packages) printf "Downloading 25%%\\rDownloading 100%%\\n"; echo "(1/1) Installing mock"; exit 9;; extroot-status) echo EXTROOT_REQUIRED;; extroot-plan) echo "EXTROOT_PLAN aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";; *) exit 2;; esac\n'
     with tarfile.open(fileobj=stream, mode='w:gz') as archive:
         info = tarfile.TarInfo('scripts/setup-device.sh')
         info.size = len(data)
@@ -39,10 +39,13 @@ def exercise(digest, commands, expected, bootstrap=False):
 
 payload_bytes = payload()
 digest = hashlib.sha256(payload_bytes).hexdigest()
-out, token = exercise(digest, ['check','install','status','bad;command','exit'], True)
-for value in ('READY','STAGED','RESULT 0','RESULT 7','RESULT 2'):
+out, token = exercise(digest, ['check','install','status','packages luci','extroot-status','extroot-plan','extroot-reboot','bad;command','exit'], True)
+for value in ('READY','STAGED','RESULT 0','RESULT 7','RESULT 9','RESULT 1','RESULT 2'):
     assert f'S9REVIVE_{token} {value}' in out, out
 assert 'OK mock dependency' in out and 'S9Revive v0.1.1 installed.' in out
+assert 'Downloading 25%\nDownloading 100%' in out, out
+assert 'EXTROOT_REQUIRED' in out and 'EXTROOT_PLAN ' in out
+assert 'No verified Extroot preparation' in out
 out, token = exercise(digest, ['check','exit'], True, bootstrap=True)
 assert f'S9REVIVE_{token} STAGED' in out and 'OK mock dependency' in out
 out, token = exercise('0'*64, ['install'], False)

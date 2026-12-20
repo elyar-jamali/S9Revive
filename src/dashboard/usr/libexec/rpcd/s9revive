@@ -12,7 +12,13 @@ case "$1" in
  [ -n "$t" ] && json_add_int temperature_tenths "$t"
  break
  done
- case "$(cat /proc/cmdline)" in *root=/dev/mmcblk*) json_add_string boot 'SD Card';; *root=/dev/ubiblock*|*root=ubi*) json_add_string boot 'NAND';; *) json_add_string boot 'Unknown';; esac
+ mode="$(/usr/sbin/s9revive-boot-mode)"
+ case "$mode" in
+    SD) json_add_string boot 'SD Card';;
+    NAND) json_add_string boot 'NAND';;
+    USB) json_add_string boot 'USB';;
+    *) json_add_string boot 'Unknown';;
+ esac
  json_dump;;
  *) exit 1;;
 esac
