@@ -1,22 +1,45 @@
-S9Revive — mixed-license distribution
+S9Revive - Mixed-License Distribution
 
-Required Notice: Copyright (c) 2026 Elyar Jamali (S9Revive original contributions).
+Copyright (c) 2026 Elyar Jamali
 
-Original components identified in docs/license-scope.md as S9Revive original
-code are offered under the PolyForm Noncommercial License 1.0.0, whose
-unmodified official terms are incorporated by reference at:
-https://polyformproject.org/licenses/noncommercial/1.0.0
+Original components identified in docs/license-scope.md
+are offered under the S9Revive Noncommercial License 1.0,
+based on PolyForm Noncommercial License 1.0.0:
 
-The official license permits distribution with this URL in place of its full
-text. This file is a scope and attribution statement, not a modified PolyForm
-license. See LICENSES/PolyForm-Noncommercial-1.0.0.txt.
+https://polyformproject.org/licenses/noncommercial/1.0.0/
 
-LuCI-derived files identified in docs/license-scope.md remain available under
-Apache License 2.0, including S9Revive modifications to those files for which
-Elyar Jamali holds rights. See LICENSES/Apache-2.0.txt and NOTICE. Any other
-applicable third-party license takes precedence for its covered material.
-No noncommercial restriction is imposed on those Apache-licensed files.
+The following additional attribution conditions apply:
 
-Separate commercial permissions for original noncommercial-licensed code
-may be requested from the copyright holder. See COMMERCIAL-LICENSE.md.
-No additional trademark or branding rights are granted here.
+Any noncommercial use, modification, fork, redistribution,
+or incorporation into another project must retain the
+original author's attribution, copyright notice, license,
+and a reference to the original repository:
+
+https://github.com/elyar-jamali/S9Revive
+
+Publicly distributed derivative projects must include
+this attribution in their documentation.
+
+Commercial use of the original noncommercial-licensed
+components requires a separate written license agreement
+with the copyright holder. Commercial terms, including
+attribution requirements, are subject to individual
+agreement.
+
+Commercial licensing contact:
+er.jamali@gmail.com
+
+LuCI-derived files identified in docs/license-scope.md
+remain available under Apache License 2.0, including
+S9Revive modifications to those files for which Elyar
+Jamali holds rights.
+
+See LICENSES/Apache-2.0.txt and NOTICE.
+
+No additional restrictions are imposed on rights granted
+under applicable third-party licenses.
+
+This is a custom license based on PolyForm Noncommercial
+1.0.0, not the unmodified standard license.
+
+No additional trademark or branding rights are granted.

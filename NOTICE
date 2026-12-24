@@ -1,4 +1,4 @@
-S9Revive v0.2.0
+S9Revive
 Required Notice: Copyright (c) 2026 Elyar Jamali (S9Revive original contributions).
 
 Includes material derived from OpenWrt LuCI, revision
@@ -10,6 +10,12 @@ Copyright 2008 Steven Barth <steven@midlink.org>
 Copyright 2012 David Menting <david@nut-bolt.nl>
 Copyright 2008-2022 Jo-Philipp Wich <jo@mein.io>
 Copyright 2022 Jo-Philipp Wich <jo@mein.io>
+Required Notice: Original developer: Elyar Jamali
+Required Notice: Original repository:
+https://github.com/elyar-jamali/S9Revive
+
+Attribution requirements for original S9Revive components
+are defined in LICENSE.
 
 LuCI-derived templates, status view, menu/login scripts and styles have
 been adapted for S9Revive branding, hardware display and resource caching.

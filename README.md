@@ -12,6 +12,18 @@ S9Revive is an add-on package for an existing, compatible OpenWrt installation. 
 
 **Version:** 0.2.0 · **Developer:** Elyar Jamali
 
+## Download and Installation
+
+[Download the latest S9Revive release](https://github.com/elyar-jamali/S9Revive/releases/latest)
+
+Ready-to-install packages are available for Windows and Linux.
+No source compilation is required.
+
+For standalone OpenWrt installation on internal NAND, see
+the companion project:
+
+[OpenWrt-S9-NAND](https://github.com/elyar-jamali/OpenWrt-S9-NAND)
+
 ## Features
 
 - Dedicated LuCI theme, login page and system dashboard.
@@ -164,6 +176,31 @@ In NAND boot, use Unmount before removing an SD card for Windows or Linux file t
 
 ## Licensing and commercial use
 
-S9Revive is a **source-available, mixed-license project**, not an OSI-approved open-source project as a whole. Eligible original S9Revive components are offered under [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). Uses outside its permissions require a separate written license from the relevant rights holder. Upstream and adapted LuCI files retain their applicable upstream rights; see [LICENSE](LICENSE), [NOTICE](NOTICE), and [license scope](docs/license-scope.md). No restriction here overrides third-party licenses.
+S9Revive is a **source-available, mixed-license project**,
+not an OSI-approved open-source project as a whole.
 
-For commercial licensing, see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md). S9Revive is an independent project and is not endorsed by OpenWrt, LuCI or Bitmain.
+Original S9Revive components are available under the
+[S9Revive Noncommercial License 1.0](LICENSE), based on
+PolyForm Noncommercial 1.0.0 with additional mandatory
+attribution requirements.
+
+Noncommercial use, modification, forks and redistribution
+require attribution to Elyar Jamali and a reference to
+the original repository:
+
+https://github.com/elyar-jamali/S9Revive
+
+Commercial use of these components requires a separate
+written agreement.
+
+Contact: er.jamali@gmail.com
+
+Upstream and adapted LuCI files retain their applicable
+licenses. See [NOTICE](NOTICE) and
+[license scope](docs/license-scope.md).
+
+For commercial licensing, see
+[COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+
+S9Revive is an independent project and is not endorsed
+by OpenWrt, LuCI or Bitmain.

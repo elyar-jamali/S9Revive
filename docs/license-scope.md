@@ -17,7 +17,12 @@ Reference: [LuCI pinned revision](https://github.com/openwrt/luci/tree/79920cc1a
 
 The recovery artifact matches the stock installed status dashboard hash recorded on the test board. Original header and sysauth copyright notices are retained. Before public release, inspect all upstream file-specific notices (including CSS and JavaScript) and applicable NOTICE files and restore any lost during minification. This classification does not certify third-party provenance.
 
-## PolyForm Noncommercial 1.0.0: original S9Revive components
+## S9Revive Noncommercial License 1.0: original S9Revive components
+
+These components are governed by the custom license
+defined in [LICENSE](../LICENSE), based on PolyForm
+Noncommercial 1.0.0 with mandatory attribution and
+original repository reference requirements.
 
 Subject to owner confirmation that these files contain no incompatible third-party material, the following original components are covered:
 
