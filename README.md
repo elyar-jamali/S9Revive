@@ -84,10 +84,17 @@ A complete power cycle is required after changing the boot mode.
 
 ### Option B — OpenWrt on NAND
 
-For standalone operation without an SD card, first install compatible OpenWrt on the controller's internal NAND using the [OpenWrt-S9-NAND](https://github.com/elyar-jamali/OpenWrt-S9-NAND) project.
+For standalone operation without an SD card, install OpenWrt on the controller's internal NAND using the [OpenWrt-S9-NAND](https://github.com/elyar-jamali/OpenWrt-S9-NAND) project.
 
-The NAND installation project is currently under development. Its automated installation tools and documentation will be published separately.
-Once OpenWrt is installed on a compatible NAND layout, select NAND boot using JP4, power on the board and verify that OpenWrt is running from internal NAND. Then install S9Revive using the same installer provided for SD-based systems.
+The NAND installation project is now available and provides an automated installer, a compatible U-Boot bootloader, and installation documentation.
+
+**[Download the latest OpenWrt-S9-NAND release](https://github.com/elyar-jamali/OpenWrt-S9-NAND/releases/latest)**
+
+Follow the installation instructions provided in the OpenWrt-S9-NAND repository. Once the installation is complete, power off the controller, remove the SD card, select NAND boot using JP4, and power on the board.
+
+Verify that OpenWrt is running from internal NAND, then install S9Revive using the same installer provided for SD-based systems.
+
+An SD card can optionally be used for additional storage without being required for system boot.
 
 ### Connect to the board
 
